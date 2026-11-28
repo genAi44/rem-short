@@ -1,0 +1,38 @@
+{
+  "name": "rem-short",
+  "version": "1.0.0",
+  "private": true,
+  "description": "REM//SHORT — AI-powered YouTube Shorts generator. One title in, a fully rendered 1080x1920 Short out. Code-only visuals via Remotion.",
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 3000",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "^158.0.0",
+    "@remotion/bundler": "4.0.547",
+    "@remotion/player": "4.0.547",
+    "@remotion/renderer": "4.0.547",
+    "@remotion/transitions": "4.0.547",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^1.83.0",
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547",
+    "tailwind-merge": "^3.3.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.2"
+  }
+}
