@@ -51,12 +51,36 @@ Everything is editable in **Settings** (`/settings`); nothing is required:
 
 | Setting | Default | Notes |
 | --- | --- | --- |
-| LLM provider | `demo` (offline) | `openai` (OpenAI-compatible) and `anthropic` supported via base URL + key |
+| LLM provider | `demo` (offline) | `openai` (OpenAI-compatible), `anthropic`, `gemini`, `openrouter` and **`freellmapi`** are supported via base URL + key |
 | Voice provider | `espeak` (offline) | `elevenlabs`, `kokoro` (OpenAI-compatible TTS) also supported |
 | Default length / mood / caption style | 45 s · auto · karaoke | per-project overrides when generating |
 
 LLM keys are stored locally in `data/settings.json` (git-ignored) and are never
 sent anywhere except the configured provider.
+
+### FreeLLMAPI (optional, free multi-provider pool)
+
+[FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) is a local router that
+aggregates the free tiers of 80+ LLM providers behind one
+**OpenAI-compatible** endpoint (`/v1`, with `/chat/completions`, `/models`,
+`/messages`, streaming, tools and structured outputs). To use it:
+
+1. Install and run it — Docker one-liner (`curl -fsSL https://freellmapi.co/install.sh | bash`),
+   the Windows/macOS desktop app, or `npx freellmapi` — then open `http://localhost:3001`.
+2. On the **Keys** page, add the provider free-tier keys you have and copy the
+   unified `freellmapi-…` key from the header.
+3. In this app's **Settings → LLM Provider → FreeLLMAPI**, paste that key.
+   Leave Base URL blank (defaults to `http://localhost:3001/v1`) or point it at
+   your LAN/Docker instance.
+4. Pick a model: **`auto`** (default — the router ranks its 1,300+ free
+   endpoints by speed/capability/reliability and fails over automatically) or
+   **`fusion`** (fans the prompt out to a panel of models and synthesizes one
+   answer) — or any exact catalog model id. The **Fetch live model list** link
+   pulls the ids your router currently exposes from `/v1/models`.
+
+Nothing else changes: every agent (creative direction, script, storyboard,
+scene codegen, QC) uses the same OpenAI-compatible path, and the Demo/Offline
+mode remains available alongside.
 
 ### Environment variables
 
