@@ -17,7 +17,9 @@ one Next.js app.
 the pipeline on the `demo` provider with zero API keys (kinetic-title hook
 scene, generated voice-over, H.264 1080×1920):
 
-<video src="public/samples/five-seconds-to-awesome.mp4" controls muted width="270"></video>
+<video src="https://raw.githubusercontent.com/genAi44/rem-short/main/public/samples/five-seconds-to-awesome.mp4" controls width="100%"></video>
+
+[Download the MP4 directly](https://raw.githubusercontent.com/genAi44/rem-short/main/public/samples/five-seconds-to-awesome.mp4) if the player doesn't render.
 
 ## Quick start
 
