@@ -11,6 +11,14 @@ one Next.js app.
 - **Zero API keys required to try it** — the built-in `demo` LLM provider and
   the offline `espeak` voice engine work without any network or credentials.
 
+## Example output
+
+`public/samples/five-seconds-to-awesome.mp4` — a real 5.0 s result produced by
+the pipeline on the `demo` provider with zero API keys (kinetic-title hook
+scene, generated voice-over, H.264 1080×1920):
+
+<video src="public/samples/five-seconds-to-awesome.mp4" controls muted width="270"></video>
+
 ## Quick start
 
 ```bash
