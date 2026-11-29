@@ -17,10 +17,24 @@ const PROVIDER_DEFAULT_MODELS: Record<string, string> = {
   anthropic: 'claude-sonnet-4-5',
   gemini: 'gemini-2.0-flash',
   openrouter: 'openai/gpt-4o',
+  // FreeLLMAPI virtual models: `auto` lets the router rank its catalog by
+  // speed/capability/reliability and fail over automatically; `fusion` fans
+  // the prompt out to a panel and synthesizes one answer.
+  freellmapi: 'auto',
 };
 
 export function defaultModelFor(provider: string): string {
   return PROVIDER_DEFAULT_MODELS[provider] ?? 'gpt-4o';
+}
+
+/** Default base URLs for providers whose endpoint is fixed/self-hosted.
+    FreeLLMAPI is a local router speaking the OpenAI wire format at :3001. */
+const PROVIDER_DEFAULT_BASE_URL: Record<string, string> = {
+  freellmapi: 'http://localhost:3001/v1',
+};
+
+export function defaultBaseUrlFor(provider: string): string | undefined {
+  return PROVIDER_DEFAULT_BASE_URL[provider];
 }
 
 export const PROVIDER_LABEL: Record<string, string> = {
@@ -28,6 +42,7 @@ export const PROVIDER_LABEL: Record<string, string> = {
   anthropic: 'Anthropic Claude',
   gemini: 'Google Gemini',
   openrouter: 'OpenRouter',
+  freellmapi: 'FreeLLMAPI (local router)',
   demo: 'Demo (offline)',
 };
 
@@ -51,8 +66,29 @@ async function readErrorBody(res: Response): Promise<string> {
 }
 
 function openAiEndpoint(cfg: LLMConfig): string {
-  const base = cfg.baseUrl?.trim() || 'https://api.openai.com/v1';
+  const base = cfg.baseUrl?.trim() || PROVIDER_DEFAULT_BASE_URL[cfg.provider] || 'https://api.openai.com/v1';
   return `${base.replace(/\/+$/, '')}/chat/completions`;
+}
+
+/** List model ids exposed by an OpenAI-compatible `/models` endpoint. */
+export async function listRemoteModels(cfg: LLMConfig): Promise<string[]> {
+  const base = (cfg.baseUrl?.trim() || PROVIDER_DEFAULT_BASE_URL[cfg.provider] || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const res = await fetch(`${base}/models`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${cfg.apiKey}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const bodyText = await readErrorBody(res);
+    throw new LLMHttpError(`Model list request failed (${res.status})`, res.status, bodyText);
+  }
+  const data = await res.json();
+  const ids: unknown = data?.data;
+  if (!Array.isArray(ids)) return [];
+  return ids
+    .map((m) => (m && typeof m === 'object' ? (m as { id?: unknown }).id : undefined))
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+    .sort((a, b) => a.localeCompare(b));
 }
 
 async function callOpenAiCompatible(
@@ -189,6 +225,7 @@ export async function chatCompletion(
   switch (cfg.provider) {
     case 'openai':
     case 'openrouter':
+    case 'freellmapi':
       return callOpenAiCompatible(cfg, messages, opts);
     case 'anthropic':
       return callAnthropic(cfg, messages, opts);
@@ -207,7 +244,11 @@ export async function testLlmConnection(cfg: LLMConfig): Promise<{ ok: boolean; 
     return { ok: true, message: 'Demo provider works offline — no key required.' };
   }
   if (!cfg.apiKey?.trim()) {
-    return { ok: false, message: 'API key is empty. Paste your key (or switch to the Demo provider).' };
+    const hint =
+      cfg.provider === 'freellmapi'
+        ? 'API key is empty. Paste your unified freellmapi-… key from the FreeLLMAPI Keys page (default http://localhost:3001), or switch to the Demo provider.'
+        : 'API key is empty. Paste your key (or switch to the Demo provider).';
+    return { ok: false, message: hint };
   }
   try {
     const answer = await chatCompletion(

@@ -21,7 +21,7 @@ import { TopBar } from '@/components/TopBar';
 import { Card, Input, Select, Label, Button, Badge, Spinner } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
-type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'demo';
+type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'freellmapi' | 'demo';
 type VoiceId = 'elevenlabs' | 'kokoro' | 'espeak';
 
 const LLM_PROVIDERS: Array<{ id: ProviderId; label: string; blurb: string; models: string[]; keyHint: string }> = [
@@ -29,6 +29,7 @@ const LLM_PROVIDERS: Array<{ id: ProviderId; label: string; blurb: string; model
   { id: 'anthropic', label: 'Anthropic Claude', blurb: 'Creative writing at its best', models: ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-haiku-4-5'], keyHint: 'sk-ant-…' },
   { id: 'gemini', label: 'Google Gemini', blurb: 'Fast + huge context', models: ['gemini-2.0-flash', 'gemini-2.5-pro', 'gemini-2.5-flash'], keyHint: 'AIza…' },
   { id: 'openrouter', label: 'OpenRouter', blurb: 'Any model, one key', models: ['openai/gpt-4o', 'anthropic/claude-sonnet-4.5', 'google/gemini-2.5-pro', 'meta-llama/llama-4-maverick'], keyHint: 'sk-or-…' },
+  { id: 'freellmapi', label: 'FreeLLMAPI', blurb: '87 free providers · 1 router', models: ['auto', 'fusion'], keyHint: 'freellmapi-…' },
   { id: 'demo', label: 'Demo (Offline)', blurb: 'No key needed — deterministic', models: ['demo-offline'], keyHint: '' },
 ];
 
@@ -77,6 +78,9 @@ export default function SettingsPage() {
   const [voices, setVoices] = useState<Array<{ id: string; label: string }>>([]);
   const [voicesLoading, setVoicesLoading] = useState(false);
   const [voicesError, setVoicesError] = useState<string | null>(null);
+  const [remoteModels, setRemoteModels] = useState<string[] | null>(null);
+  const [modelsBusy, setModelsBusy] = useState(false);
+  const [modelsNote, setModelsNote] = useState<string | null>(null);
 
   useEffect(() => {
     fetch('/api/settings')
@@ -143,6 +147,30 @@ export default function SettingsPage() {
       setTimeout(() => setSavedAt(null), 2200);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const fetchModels = async () => {
+    setModelsBusy(true);
+    setModelsNote(null);
+    try {
+      const res = await fetch('/api/llm/models', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ llm: { ...llmDraft, apiKey: llmDraft.apiKey } }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setRemoteModels(data.models ?? []);
+        setModelsNote(`${(data.models ?? []).length} models reachable via your router`);
+      } else {
+        setRemoteModels(null);
+        setModelsNote(data.message ?? 'Could not list models.');
+      }
+    } catch {
+      setModelsNote('Could not reach the model list — is FreeLLMAPI running?');
+    } finally {
+      setModelsBusy(false);
     }
   };
 
@@ -231,7 +259,7 @@ export default function SettingsPage() {
               {LLM_PROVIDERS.map((p) => (
                 <button
                   key={p.id}
-                  onClick={() => setLlmDraft((s) => ({ ...s, provider: p.id, model: p.models[0] }))}
+                  onClick={() => { setLlmDraft((s) => ({ ...s, provider: p.id, model: p.models[0] })); setRemoteModels(null); setModelsNote(null); }}
                   className={cn(
                     'rounded-xl border p-3 text-left transition-all',
                     llmDraft.provider === p.id
@@ -267,12 +295,41 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <Label htmlFor="llm-model">Model</Label>
-                    <Select id="llm-model" value={llmDraft.model} onChange={(e) => setLlmDraft((s) => ({ ...s, model: e.target.value }))} className="mt-1.5">
-                      {llmProvider.models.map((m) => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                      {!llmProvider.models.includes(llmDraft.model) && <option value={llmDraft.model}>{llmDraft.model}</option>}
-                    </Select>
+                    {llmDraft.provider === 'freellmapi' ? (
+                      <>
+                        <Input
+                          id="llm-model"
+                          value={llmDraft.model}
+                          onChange={(e) => setLlmDraft((s) => ({ ...s, model: e.target.value }))}
+                          list="freellmapi-models"
+                          placeholder="auto"
+                          className="mt-1.5 font-mono text-[12px]"
+                          spellCheck={false}
+                          autoComplete="off"
+                        />
+                        <datalist id="freellmapi-models">
+                          {[...llmProvider.models, ...(remoteModels ?? [])].map((m) => (
+                            <option key={m} value={m} />
+                          ))}
+                        </datalist>
+                        <button
+                          type="button"
+                          onClick={fetchModels}
+                          disabled={modelsBusy}
+                          className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-cyan-300/80 transition-colors hover:text-cyan-200 disabled:opacity-40"
+                        >
+                          {modelsBusy ? <Spinner className="h-3 w-3" /> : null} Fetch live model list
+                        </button>
+                        {modelsNote ? <p className="mt-1 text-[9.5px] leading-snug text-white/35">{modelsNote}</p> : null}
+                      </>
+                    ) : (
+                      <Select id="llm-model" value={llmDraft.model} onChange={(e) => setLlmDraft((s) => ({ ...s, model: e.target.value }))} className="mt-1.5">
+                        {llmProvider.models.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                        {!llmProvider.models.includes(llmDraft.model) && <option value={llmDraft.model}>{llmDraft.model}</option>}
+                      </Select>
+                    )}
                   </div>
                   <div>
                     <Label htmlFor="llm-base">Base URL <span className="normal-case text-white/25">(optional)</span></Label>
@@ -280,14 +337,21 @@ export default function SettingsPage() {
                       id="llm-base"
                       value={llmDraft.baseUrl}
                       onChange={(e) => setLlmDraft((s) => ({ ...s, baseUrl: e.target.value }))}
-                      placeholder={llmDraft.provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'https://api.openai.com/v1'}
+                      placeholder={llmDraft.provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : llmDraft.provider === 'freellmapi' ? 'http://localhost:3001/v1' : 'https://api.openai.com/v1'}
                       className="mt-1.5 font-mono text-[12px]"
                       spellCheck={false}
                     />
                   </div>
                 </div>
                 <p className="flex items-start gap-1.5 text-[10px] leading-snug text-white/32">
-                  <Info size={11} className="mt-0.5 shrink-0" /> OpenRouter routes any model — swap providers by changing only this block. Custom OpenAI-compatible endpoints (Ollama, vLLM, LiteLLM) work via Base URL.
+                  <Info size={11} className="mt-0.5 shrink-0" />{' '}
+                  {llmDraft.provider === 'freellmapi' ? (
+                    <span>FreeLLMAPI aggregates 80+ free provider free tiers behind one local OpenAI-compatible endpoint. Run it (Docker/desktop from <span className="font-mono text-cyan-300/90">freellmapi.co</span>), paste the <span className="font-mono">freellmapi-…</span> unified key from its Keys page. <span className="font-mono">auto</span> lets the router pick the best model per request; <span className="font-mono">fusion</span> fans out to a panel. Blank Base URL targets <span className="font-mono">http://localhost:3001/v1</span>.</span>
+                  ) : llmDraft.provider === 'openrouter' ? (
+                    <span>OpenRouter routes any model — swap providers by changing only this block. Custom OpenAI-compatible endpoints (Ollama, vLLM, LiteLLM) work via Base URL.</span>
+                  ) : (
+                    <span>OpenAI-compatible gateways (Ollama, vLLM, LiteLLM) work via Base URL.</span>
+                  )}
                 </p>
               </div>
             ) : (

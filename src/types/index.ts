@@ -4,7 +4,7 @@ import type { SceneKind, SfxKind, TransitionKind } from '@/lib/constants';
 /* Settings                                                            */
 /* ------------------------------------------------------------------ */
 
-export type LLMProviderId = 'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'demo';
+export type LLMProviderId = 'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'freellmapi' | 'demo';
 
 export interface LLMConfig {
   provider: LLMProviderId;
